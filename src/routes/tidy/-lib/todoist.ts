@@ -66,9 +66,15 @@ export async function addTasks(apiKey: string, items: Item[], projectId: string)
 }
 
 export async function validateApiKey(apiKey: string): Promise<boolean> {
-  const response = await fetch(`${TODOIST_API}/projects`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
+  let headers: Headers;
+  try {
+    headers = new Headers({ Authorization: `Bearer ${apiKey}` });
+  } catch {
+    // The key holds a character no header can carry ("…" or "•" from a masked key)
+    return false;
+  }
+
+  const response = await fetch(`${TODOIST_API}/projects`, { headers });
   if (response.status === 401 || response.status === 403) return false;
   if (!response.ok) throw new Error(`Todoist unavailable: ${response.status}`);
   return true;

@@ -19,6 +19,15 @@ test("addTasks returns only the items Todoist accepted", async () => {
   expect(await addTasks("key", [mug, book, mugAgain], "inbox")).toEqual([mug, mugAgain]);
 });
 
+test("validateApiKey refuses a key no header can carry, but not a lost connection", async () => {
+  const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  vi.stubGlobal("fetch", fetchMock);
+
+  expect(await validateApiKey("••••")).toBe(false);
+  expect(fetchMock).not.toHaveBeenCalled();
+  await expect(validateApiKey("key")).rejects.toThrow("Failed to fetch");
+});
+
 test("validateApiKey tells a wrong key from an unreachable Todoist", async () => {
   mockStatuses(200, 401, 500);
 
