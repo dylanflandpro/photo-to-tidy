@@ -16,6 +16,7 @@ function TidyPage() {
   const [currentStep, setCurrentStep] = useState<Step>("capture");
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  const [sentCount, setSentCount] = useState(0);
 
   function handleImageCaptured(dataUrl: string) {
     setImageDataUrl(dataUrl);
@@ -24,11 +25,13 @@ function TidyPage() {
 
   function handleDetectionComplete(labels: string[]) {
     setItems(labels.map(createItem));
+    setSentCount(0);
     setCurrentStep("edit");
   }
 
   function handleManualEntry() {
     setItems([]);
+    setSentCount(0);
     setCurrentStep("edit");
   }
 
@@ -45,7 +48,9 @@ function TidyPage() {
   }
 
   function handleSent(sent: Item[]) {
-    setItems((current) => current.filter((item) => !sent.includes(item)));
+    const sentIds = new Set(sent.map((item) => item.id));
+    setItems((current) => current.filter((item) => !sentIds.has(item.id)));
+    setSentCount((count) => count + sent.length);
   }
 
   function handleSuccess() {
@@ -89,6 +94,7 @@ function TidyPage() {
         {(currentStep === "confirm" || currentStep === "success") && (
           <ConfirmStep
             items={items.filter((item) => item.selected)}
+            sentCount={sentCount}
             onSent={handleSent}
             onSuccess={handleSuccess}
             onBack={handleBackToEdit}

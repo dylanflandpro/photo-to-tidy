@@ -1,5 +1,16 @@
 const TODOIST_API_KEY = "todoist_api_key";
 const CLAUDE_API_KEY = "claude_api_key";
+const PROVIDER = "vision_provider";
+
+export type Provider = "claude" | "ollama";
+
+export function getProvider(): Provider {
+  return localStorage.getItem(PROVIDER) === "ollama" ? "ollama" : "claude";
+}
+
+export function saveProvider(provider: Provider): void {
+  localStorage.setItem(PROVIDER, provider);
+}
 
 export function getApiKey(): string | null {
   return localStorage.getItem(TODOIST_API_KEY);

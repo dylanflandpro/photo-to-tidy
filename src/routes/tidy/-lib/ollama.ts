@@ -31,31 +31,21 @@ export async function analyzeImage(base64Image: string, signal?: AbortSignal): P
 }
 
 export function parseItems(text: string): string[] {
-  try {
-    // Nettoyer les backticks markdown
-    const cleaned = text
-      .replace(/```json\s*/gi, "")
-      .replace(/```\s*/g, "")
-      .trim();
+  const cleaned = text.replace(/```(json)?/gi, "");
 
-    // Chercher un tableau JSON
-    const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
-    if (arrayMatch) {
-      const parsed = JSON.parse(arrayMatch[0]);
-      return normalizeItems(parsed);
+  // From the most to the least complete reading: names can contain brackets, arrays can be
+  // grouped in an object, and a note with brackets can follow the array
+  for (const pattern of [/\[[\s\S]*\]/, /\{[\s\S]*\}/, /\[[\s\S]*?\]/]) {
+    const match = cleaned.match(pattern);
+    if (!match) continue;
+    try {
+      return normalizeItems(JSON.parse(match[0]));
+    } catch {
+      // Not JSON: try the next reading
     }
-
-    // Chercher un objet JSON
-    const objectMatch = cleaned.match(/\{[\s\S]*\}/);
-    if (objectMatch) {
-      const parsed = JSON.parse(objectMatch[0]);
-      return normalizeItems(parsed);
-    }
-
-    return extractItemsFromText(text);
-  } catch {
-    return extractItemsFromText(text);
   }
+
+  return extractItemsFromText(text);
 }
 
 function normalizeItems(parsed: unknown): string[] {

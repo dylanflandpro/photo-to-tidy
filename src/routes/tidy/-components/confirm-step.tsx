@@ -19,6 +19,7 @@ import { ApiKeyDialog } from "./api-key-dialog";
 
 interface ConfirmStepProps {
   items: Item[];
+  sentCount: number;
   onSent: (sent: Item[]) => void;
   onSuccess: () => void;
   onBack: () => void;
@@ -27,6 +28,7 @@ interface ConfirmStepProps {
 
 export function ConfirmStep({
   items,
+  sentCount,
   onSent,
   onSuccess,
   onBack,
@@ -37,7 +39,6 @@ export function ConfirmStep({
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [isLoadingProjects, setIsLoadingProjects] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [sentCount, setSentCount] = useState(0);
   const [isSuccess, setIsSuccess] = useState(false);
 
   async function loadProjects() {
@@ -82,7 +83,9 @@ export function ConfirmStep({
     const sent = await addTasks(apiKey, items, selectedProjectId);
     const failedCount = items.length - sent.length;
     setIsSending(false);
-    setSentCount((count) => count + sent.length);
+    // Only what is not confirmed as sent stays in the list. If Todoist created a task but its
+    // answer got lost, sending again duplicates it: the REST API has no idempotency key.
+    onSent(sent);
 
     if (failedCount === 0) {
       setIsSuccess(true);
@@ -90,8 +93,6 @@ export function ConfirmStep({
       return;
     }
 
-    // Only the failed items stay in the list, so sending again creates no duplicates
-    onSent(sent);
     toast.error(
       `${sent.length} envoyée(s), ${failedCount} en échec. Vous pouvez renvoyer le reste.`,
     );
@@ -184,7 +185,7 @@ export function ConfirmStep({
 
       <div className="mt-auto flex flex-col gap-3">
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={onBack} className="flex-1">
+          <Button variant="secondary" onClick={onBack} disabled={isSending} className="flex-1">
             Retour
           </Button>
           <Button

@@ -45,7 +45,7 @@ In dev, Vite proxies `/api/claude`, `/api/todoist` and `/api/ollama` to the real
 
 ## Claude Vision or local Ollama
 
-At the analysis step, choose Claude with your Anthropic API key, or **Ollama (local)**. Once a Claude key is saved, the analysis starts with it right away; **Changer de modèle ou de clé** (change model or key) stops it and brings the choice back.
+At the analysis step, choose Claude with your Anthropic API key, or **Ollama (local)**. Your choice is remembered, so the next photos start with the same model right away; **Changer de modèle ou de clé** (change model or key) stops it and brings the choice back.
 
 | | Claude Vision | Ollama (local) |
 | --- | --- | --- |

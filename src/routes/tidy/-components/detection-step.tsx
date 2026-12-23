@@ -16,7 +16,14 @@ import { Input } from "@/components/ui/input";
 import { analyzeImageWithClaude, validateClaudeApiKey } from "../-lib/claude";
 import { dataUrlToBase64 } from "../-lib/image-utils";
 import { analyzeImage as analyzeImageWithOllama } from "../-lib/ollama";
-import { getClaudeApiKey, setClaudeApiKey, hasClaudeApiKey } from "../-lib/storage";
+import {
+  getClaudeApiKey,
+  getProvider,
+  hasClaudeApiKey,
+  saveProvider,
+  setClaudeApiKey,
+  type Provider,
+} from "../-lib/storage";
 
 interface DetectionStepProps {
   imageDataUrl: string;
@@ -26,7 +33,10 @@ interface DetectionStepProps {
 }
 
 type Status = "choosing" | "analyzing" | "error";
-type Provider = "claude" | "ollama";
+
+function canStartRightAway() {
+  return getProvider() === "ollama" || hasClaudeApiKey();
+}
 
 export function DetectionStep({
   imageDataUrl,
@@ -34,13 +44,13 @@ export function DetectionStep({
   onManualEntry,
   onBack,
 }: DetectionStepProps) {
-  const [status, setStatus] = useState<Status>(hasClaudeApiKey() ? "analyzing" : "choosing");
+  const [status, setStatus] = useState<Status>(canStartRightAway() ? "analyzing" : "choosing");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showKeyDialog, setShowKeyDialog] = useState(!hasClaudeApiKey());
+  const [showKeyDialog, setShowKeyDialog] = useState(!canStartRightAway());
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [provider, setProvider] = useState<Provider>("claude");
+  const [provider, setProvider] = useState<Provider>(getProvider);
   const requestRef = useRef<AbortController>(null);
 
   function cancelRequest() {
@@ -67,6 +77,7 @@ export function DetectionStep({
 
   async function runDetection(selected: Provider = provider) {
     setProvider(selected);
+    saveProvider(selected);
     const apiKey = getClaudeApiKey();
     if (selected === "claude" && !apiKey) {
       openProviderDialog();
@@ -124,13 +135,13 @@ export function DetectionStep({
     }
   }
 
-  const startWithSavedKey = useEffectEvent(() => {
-    if (hasClaudeApiKey()) runDetection("claude");
+  const startWithSavedChoice = useEffectEvent(() => {
+    if (canStartRightAway()) runDetection();
   });
 
   useEffect(() => {
     // Deferred so that StrictMode's double mount in dev sends (and bills) one analysis, not two
-    const timer = setTimeout(startWithSavedKey);
+    const timer = setTimeout(startWithSavedChoice);
     return () => {
       clearTimeout(timer);
       requestRef.current?.abort();
@@ -172,7 +183,7 @@ export function DetectionStep({
               <ExternalLinkIcon className="size-3" />
             </a>
 
-            <DialogFooter>
+            <DialogFooter className="sm:flex-col-reverse">
               <Button variant="secondary" type="button" onClick={onManualEntry}>
                 Saisie manuelle
               </Button>

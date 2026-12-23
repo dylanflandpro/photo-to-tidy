@@ -76,6 +76,8 @@ test("from the photo to Todoist, with a retry of the task that failed", async ({
   await page.getByRole("button", { name: "Renommer tasse" }).first().tap();
   await page.getByLabel("Nouveau nom").fill("tasse bleue");
   await page.getByLabel("Nouveau nom").press("Enter");
+  // Playwright sees a transparent button as visible, hence the explicit check
+  await expect(page.getByRole("button", { name: "Supprimer écran" })).toHaveCSS("opacity", "1");
   await page.getByRole("button", { name: "Supprimer écran" }).tap();
   await page.getByPlaceholder("Ajouter un objet...").fill("câbles");
   await page.getByRole("button", { name: "Ajouter" }).tap();
@@ -86,9 +88,31 @@ test("from the photo to Todoist, with a retry of the task that failed", async ({
   await page.getByRole("button", { name: "Envoyer (3)" }).tap();
   await expect(page.getByText("2 envoyée(s), 1 en échec")).toBeVisible();
 
+  await page.getByRole("button", { name: "Retour" }).tap();
+  await page.getByRole("button", { name: "Continuer (1)" }).tap();
   await page.getByRole("button", { name: "Envoyer (1)" }).tap();
   await expect(page.getByText("3 tâches ajoutées à Todoist")).toBeVisible();
   expect(created).toEqual(["Ranger: tasse bleue", "Ranger: tasse", "Ranger: livre"]);
+});
+
+test("the list cannot be left while tasks are being sent", async ({ page }) => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await mockClaude(page, (route) => route.fulfill({ json: claudeAnswer("tasse") }));
+  const created = await mockTodoist(page);
+  await page.route("**/api/todoist/api/v1/tasks", async (route) => {
+    await released;
+    await route.fallback();
+  });
+
+  await analyzePhoto(page);
+  await page.getByRole("button", { name: "Continuer (1)" }).tap();
+  await page.getByRole("button", { name: "Envoyer (1)" }).tap();
+  await expect(page.getByRole("button", { name: "Retour" })).toBeDisabled();
+  release();
+
+  await expect(page.getByText("1 tâche ajoutée à Todoist")).toBeVisible();
+  expect(created).toEqual(["Ranger: tasse"]);
 });
 
 test("going back cancels the analysis", async ({ page }) => {
@@ -140,4 +164,27 @@ test("a revoked Claude key can be replaced, or Ollama used instead", async ({ pa
 
   await page.getByRole("dialog").getByRole("button", { name: "Ollama (local)" }).tap();
   await expect(page.getByRole("checkbox", { name: "mug noir" })).toBeChecked();
+});
+
+test("the photo stays away from Claude once Ollama is chosen", async ({ page }) => {
+  // Never answered: the user changes their mind during the analysis
+  const claudeCalls = await mockClaude(page, () => new Promise(() => {}));
+  await page.route("**/api/ollama/**", (route) =>
+    route.fulfill({ json: { response: '["mug noir"]', done: true } }),
+  );
+
+  await analyzePhoto(page);
+  await expect(page.getByText("Analyse avec Claude Vision...")).toBeVisible();
+  await expect.poll(() => claudeCalls.length).toBe(1);
+  await page.getByRole("button", { name: "Changer de modèle ou de clé" }).tap();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Choisissez un modèle pour lancer l'analyse.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Changer de modèle ou de clé" }).tap();
+  await page.getByRole("dialog").getByRole("button", { name: "Ollama (local)" }).tap();
+  await expect(page.getByRole("checkbox", { name: "mug noir" })).toBeVisible();
+
+  await analyzePhoto(page);
+  await expect(page.getByRole("checkbox", { name: "mug noir" })).toBeVisible();
+  expect(claudeCalls).toHaveLength(1);
 });
