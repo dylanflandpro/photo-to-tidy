@@ -53,7 +53,7 @@ export function ConfirmStep({
       const projectList = await getProjects(apiKey);
       setProjects(projectList);
 
-      const inbox = projectList.find((p) => p.is_inbox_project);
+      const inbox = projectList.find((p) => p.inbox_project);
       if (inbox) {
         setSelectedProjectId(inbox.id);
       } else if (projectList.length > 0) {
@@ -158,7 +158,7 @@ export function ConfirmStep({
                 {projects.map((project) => (
                   <SelectItem key={project.id} value={project.id}>
                     {project.name}
-                    {project.is_inbox_project && " (Inbox)"}
+                    {project.inbox_project && " (Inbox)"}
                   </SelectItem>
                 ))}
               </SelectContent>
