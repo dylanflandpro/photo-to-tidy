@@ -10,29 +10,28 @@ export interface TodoistProject {
 }
 
 export async function getProjects(apiKey: string): Promise<TodoistProject[]> {
-  const response = await fetch(`${TODOIST_API}/projects`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
+  const projects: TodoistProject[] = [];
+  const params = new URLSearchParams({ limit: "200" }); // The most Todoist allows per page
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch projects: ${response.status}`);
-  }
+  // Any failing page throws: a partial list would look complete to the user
+  while (true) {
+    const response = await fetch(`${TODOIST_API}/projects?${params}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
 
-  const data = await response.json();
+    if (!response.ok) {
+      throw new Error(`Failed to fetch projects: ${response.status}`);
+    }
 
-  // Handle different response formats
-  if (Array.isArray(data)) {
-    return data;
-  }
-  if (data.results && Array.isArray(data.results)) {
-    return data.results;
-  }
-  if (data.projects && Array.isArray(data.projects)) {
-    return data.projects;
-  }
+    const data = await response.json();
+    if (!Array.isArray(data.results)) {
+      throw new Error("Unexpected Todoist response format");
+    }
 
-  console.error("Unexpected Todoist response format:", data);
-  return [];
+    projects.push(...data.results);
+    if (!data.next_cursor) return projects;
+    params.set("cursor", data.next_cursor);
+  }
 }
 
 export async function addTask(apiKey: string, content: string, projectId: string): Promise<void> {
