@@ -18,7 +18,7 @@ Review the list, tweak it, and send it to Todoist as tasks in one tap.
 1. **Capture**: take a photo (mobile camera) or pick an image; it is resized to 1024 px in the browser.
 2. **Detection**: the image goes to a vision model, which returns a JSON array of objects.
 3. **Edit**: select, rename, remove or add items.
-4. **Confirm**: pick a Todoist project; each item becomes a task (`Ranger: <item>`).
+4. **Confirm**: pick a Todoist project; each item becomes a task (`Ranger: <item>`). If some tasks fail, only those stay in the list to send again.
 
 ## Stack
 
@@ -27,11 +27,12 @@ Review the list, tweak it, and send it to Todoist as tasks in one tap.
 - Tailwind CSS v4 + shadcn/ui components (Base UI)
 - Claude Vision (Anthropic Messages API) or a local Ollama model
 - Todoist API v1
-- oxlint, GitHub Actions CI (typecheck, lint, build)
+- Vitest and Playwright
+- oxlint, GitHub Actions CI (typecheck, lint, tests, build)
 
 ## Run it locally
 
-Requires Node 20.19+ and pnpm.
+Requires Node 22.13+ and pnpm 11.
 
 ```bash
 pnpm install
@@ -44,14 +45,14 @@ In dev, Vite proxies `/api/claude`, `/api/todoist` and `/api/ollama` to the real
 
 ## Claude Vision or local Ollama
 
-At the analysis step the app asks for an Anthropic API key, or lets you pick **Ollama (local)** instead (also offered if a Claude analysis fails):
+At the analysis step, choose Claude with your Anthropic API key, or **Ollama (local)**. Once a Claude key is saved, the analysis starts with it right away; **Changer de modèle ou de clé** (change model or key) stops it and brings the choice back.
 
 | | Claude Vision | Ollama (local) |
 | --- | --- | --- |
 | Setup | An [Anthropic API key](https://console.anthropic.com/settings/keys) | [Ollama](https://ollama.com) running on `localhost:11434` with a vision model |
 | Privacy | The photo is sent to Anthropic | The photo never leaves your machine |
 | Prompt | Asks for each item to tidy or throw away, with counts and colors, ignoring furniture and screens | Asks for every visible object; quality depends on the model |
-| Cost / speed | Paid per call | Free; ~25 s with `qwen3.5:4b` on my machine |
+| Cost / speed | Paid per call | Free; ~20-25 s with `qwen3.5:4b` on my machine |
 
 Ollama uses `llava` by default. To use another vision model, copy `.env.example` to `.env.local`:
 
@@ -69,12 +70,14 @@ You can also skip detection entirely with **Saisie manuelle** (manual entry).
 | `pnpm dev` | Dev server with the API proxies |
 | `pnpm typecheck` | TypeScript check |
 | `pnpm lint` | oxlint |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm test:e2e` | Full journey on a phone screen (Playwright), with fake API answers. First run: `pnpm exec playwright install chromium` |
 | `pnpm build` | Typecheck + production build |
 
 ## Credits
 
-Demo photo: “Messy translator desk with mini neko”, public domain, via Wikimedia Commons.
-The Todoist responses in the confirmation screenshots are stubbed.
+Demo photo: [“Messy translator desk with mini neko”](https://commons.wikimedia.org/wiki/File:Messy_translator_desk_with_mini_neko.jpg), public domain, via Wikimedia Commons.
+The item list comes from a real run with Ollama. The Todoist responses are stubbed, in the confirmation screenshot and at the end of the GIF.
 
 ## License
 
