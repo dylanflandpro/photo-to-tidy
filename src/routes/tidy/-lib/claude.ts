@@ -8,14 +8,31 @@ const ITEMS_SCHEMA = {
   additionalProperties: false,
 };
 
+const INVALID_KEY = "Clé API Claude invalide ou révoquée.";
+
 async function readApiError(response: Response): Promise<string> {
-  if (response.status === 401) return "Clé API Claude invalide ou révoquée.";
+  if (response.status === 401) return INVALID_KEY;
   const data = await response.json().catch(() => null);
   return `Erreur de l'API Claude : ${data?.error?.message || `HTTP ${response.status}`}`;
 }
 
+function buildHeaders(apiKey: string): Headers {
+  try {
+    return new Headers({
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    });
+  } catch {
+    // Only the key varies: it holds a character no header can carry ("…" or "•" from a masked key)
+    throw new Error(INVALID_KEY);
+  }
+}
+
+/** For `fetch` and the reading of its body only: elsewhere a TypeError is a bug, not the network. */
 function explainNetworkError(err: unknown): never {
-  // fetch throws a TypeError when no answer came back; a cancelled request is not one
+  // A lost connection throws a TypeError, a cancelled request an AbortError
   if (err instanceof TypeError) {
     throw new Error("Claude est injoignable. Vérifiez votre connexion et réessayez.");
   }
@@ -29,12 +46,7 @@ export async function analyzeImageWithClaude(
 ): Promise<string[]> {
   const response = await fetch(`${CLAUDE_API}/v1/messages`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
+    headers: buildHeaders(apiKey),
     signal,
     body: JSON.stringify({
       model: MODEL,
@@ -78,7 +90,7 @@ Exemples d'objets : "tasse jaune sale", "mug noir", "emballage de bonbon rouge",
     throw new Error(await readApiError(response));
   }
 
-  const data = await response.json();
+  const data = await response.json().catch(explainNetworkError);
   // A refused or truncated answer may not match the schema
   if (data.stop_reason !== "end_turn") {
     throw new Error(`Claude n'a pas terminé l'analyse (${data.stop_reason}).`);
@@ -96,12 +108,7 @@ export async function validateClaudeApiKey(
   try {
     const response = await fetch(`${CLAUDE_API}/v1/messages`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true",
-      },
+      headers: buildHeaders(apiKey),
       signal,
       body: JSON.stringify({
         model: MODEL,

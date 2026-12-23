@@ -60,3 +60,20 @@ test("says Claude is unreachable when the request gets no answer", async () => {
   await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("Claude est injoignable");
   expect((await validateClaudeApiKey("key")).error).toContain("Claude est injoignable");
 });
+
+test("says the key is invalid when it cannot be sent in a header", async () => {
+  // Not mocked: the real fetch refuses this header before sending anything
+  await expect(analyzeImageWithClaude("sk-ant-…", "img")).rejects.toThrow("Clé API Claude invalide");
+  expect((await validateClaudeApiKey("sk-ant-…")).error).toContain("Clé API Claude invalide");
+});
+
+test("says Claude is unreachable when the answer is cut, but not when it is cancelled", async () => {
+  const cutBy = (error: Error) => async () =>
+    new Response(new ReadableStream({ start: (controller) => controller.error(error) }));
+
+  vi.stubGlobal("fetch", cutBy(new TypeError("network error")));
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("Claude est injoignable");
+
+  vi.stubGlobal("fetch", cutBy(new DOMException("aborted", "AbortError")));
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("aborted");
+});
