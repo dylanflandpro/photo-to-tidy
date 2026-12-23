@@ -6,7 +6,7 @@ export interface TodoistProject {
   id: string;
   name: string;
   color: string;
-  is_inbox_project: boolean;
+  inbox_project: boolean;
 }
 
 export async function getProjects(apiKey: string): Promise<TodoistProject[]> {

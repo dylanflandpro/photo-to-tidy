@@ -42,8 +42,10 @@ async function mockTodoist(page: Page, failOnce: string[] = []) {
   const created: string[] = [];
   await page.route("**/api/todoist/**", async (route) => {
     if (route.request().method() === "GET") {
-      const inbox = { id: "1", name: "Inbox", color: "grey", is_inbox_project: true };
-      return route.fulfill({ json: { results: [inbox], next_cursor: null } });
+      // The Inbox is not first: it must be found by its flag, not by its position
+      const work = { id: "1", name: "Travail", color: "blue", inbox_project: false };
+      const inbox = { id: "2", name: "Inbox", color: "grey", inbox_project: true };
+      return route.fulfill({ json: { results: [work, inbox], next_cursor: null } });
     }
     const { content } = route.request().postDataJSON();
     if (failOnce.includes(content)) {
