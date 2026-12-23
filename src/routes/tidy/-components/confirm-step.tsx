@@ -158,7 +158,6 @@ export function ConfirmStep({
                 {projects.map((project) => (
                   <SelectItem key={project.id} value={project.id}>
                     {project.name}
-                    {project.inbox_project && " (Inbox)"}
                   </SelectItem>
                 ))}
               </SelectContent>
