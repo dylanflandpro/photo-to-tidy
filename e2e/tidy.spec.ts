@@ -30,7 +30,7 @@ function claudeAnswer(...items: string[]) {
 
 async function mockClaude(page: Page, answer: (route: Route) => Promise<void>) {
   const calls: string[] = [];
-  await page.route("**/api/claude/**", async (route) => {
+  await page.route("https://api.anthropic.com/**", async (route) => {
     calls.push(route.request().url());
     await answer(route);
   });
@@ -40,7 +40,7 @@ async function mockClaude(page: Page, answer: (route: Route) => Promise<void>) {
 /** `failOnce`: contents Todoist refuses the first time. */
 async function mockTodoist(page: Page, failOnce: string[] = []) {
   const created: string[] = [];
-  await page.route("**/api/todoist/**", async (route) => {
+  await page.route("https://api.todoist.com/**", async (route) => {
     if (route.request().method() === "GET") {
       const inbox = { id: "1", name: "Inbox", color: "grey", is_inbox_project: true };
       return route.fulfill({ json: { results: [inbox], next_cursor: null } });
@@ -100,7 +100,7 @@ test("the list cannot be left while tasks are being sent", async ({ page }) => {
   const released = new Promise<void>((resolve) => (release = resolve));
   await mockClaude(page, (route) => route.fulfill({ json: claudeAnswer("tasse") }));
   const created = await mockTodoist(page);
-  await page.route("**/api/todoist/api/v1/tasks", async (route) => {
+  await page.route("https://api.todoist.com/api/v1/tasks", async (route) => {
     await released;
     await route.fallback();
   });

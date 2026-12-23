@@ -4,22 +4,12 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type ProxyOptions } from 'vite'
 
-// The browser calls same-origin /api/* paths; Vite forwards them to the real APIs (no CORS issues).
+// The browser calls Claude and Todoist directly; only Ollama, on this machine, goes through Vite.
 const proxy: Record<string, ProxyOptions> = {
   '/api/ollama': {
     target: 'http://localhost:11434',
     changeOrigin: true,
     rewrite: (p) => p.replace(/^\/api\/ollama/, ''),
-  },
-  '/api/todoist': {
-    target: 'https://api.todoist.com',
-    changeOrigin: true,
-    rewrite: (p) => p.replace(/^\/api\/todoist/, ''),
-  },
-  '/api/claude': {
-    target: 'https://api.anthropic.com',
-    changeOrigin: true,
-    rewrite: (p) => p.replace(/^\/api\/claude/, ''),
   },
 }
 

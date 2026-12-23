@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { analyzeImageWithClaude } from "./claude";
+import { analyzeImageWithClaude, validateClaudeApiKey } from "./claude";
 
 function mockAnswer(body: unknown, status = 200) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(body, { status }));
@@ -52,4 +52,28 @@ test("shows the API message, not the raw JSON", async () => {
   await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow(
     /^Erreur de l'API Claude : Overloaded$/,
   );
+});
+
+test("says Claude is unreachable when the request gets no answer", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("Claude est injoignable");
+  expect((await validateClaudeApiKey("key")).error).toContain("Claude est injoignable");
+});
+
+test("says the key is invalid when it cannot be sent in a header", async () => {
+  // Not mocked: the real fetch refuses this header before sending anything
+  await expect(analyzeImageWithClaude("sk-ant-…", "img")).rejects.toThrow("Clé API Claude invalide");
+  expect((await validateClaudeApiKey("sk-ant-…")).error).toContain("Clé API Claude invalide");
+});
+
+test("says Claude is unreachable when the answer is cut, but not when it is cancelled", async () => {
+  const cutBy = (error: Error) => async () =>
+    new Response(new ReadableStream({ start: (controller) => controller.error(error) }));
+
+  vi.stubGlobal("fetch", cutBy(new TypeError("network error")));
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("Claude est injoignable");
+
+  vi.stubGlobal("fetch", cutBy(new DOMException("aborted", "AbortError")));
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("aborted");
 });
