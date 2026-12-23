@@ -59,7 +59,7 @@ function TidyPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col gap-6 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex flex-col gap-4">
         <h1 className="text-center text-xl font-semibold">Photo to Tidy</h1>
         <StepIndicator currentStep={currentStep} />

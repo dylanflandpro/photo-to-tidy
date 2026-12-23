@@ -22,11 +22,11 @@ export function EditStep({ items, onItemsChange, onContinue, onBack }: EditStepP
         </p>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1">
         <ItemList items={items} onItemsChange={onItemsChange} />
       </div>
 
-      <div className="flex gap-3">
+      <div className="sticky bottom-0 -mx-4 flex gap-3 border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Button variant="secondary" onClick={onBack} className="flex-1">
           Retour
         </Button>

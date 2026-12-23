@@ -62,7 +62,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
             {index < STEPS.length - 1 && (
               <div
                 className={cn(
-                  "h-0.5 w-8 transition-colors",
+                  "mb-5 h-0.5 w-8 transition-colors",
                   index < currentIndex ? "bg-foreground" : "bg-border",
                 )}
               />
