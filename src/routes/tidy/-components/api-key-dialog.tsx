@@ -34,18 +34,20 @@ export function ApiKeyDialog({ open, onOpenChange, onKeySet }: ApiKeyDialogProps
     setIsValidating(true);
     setError(null);
 
-    const isValid = await validateApiKey(apiKey.trim());
-
-    if (isValid) {
-      setApiKey(apiKey.trim());
-      onKeySet();
-      onOpenChange(false);
-      setApiKeyValue("");
-    } else {
-      setError("Clé API invalide. Vérifiez et réessayez.");
+    try {
+      if (await validateApiKey(apiKey.trim())) {
+        setApiKey(apiKey.trim());
+        onKeySet();
+        onOpenChange(false);
+        setApiKeyValue("");
+      } else {
+        setError("Clé API invalide. Vérifiez et réessayez.");
+      }
+    } catch {
+      setError("Todoist est injoignable. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setIsValidating(false);
     }
-
-    setIsValidating(false);
   }
 
   return (
@@ -62,6 +64,7 @@ export function ApiKeyDialog({ open, onOpenChange, onKeySet }: ApiKeyDialogProps
           <div className="flex flex-col gap-2">
             <Input
               type="password"
+              aria-label="Clé API Todoist"
               placeholder="Votre clé API Todoist"
               value={apiKey}
               onChange={(e) => setApiKeyValue(e.target.value)}

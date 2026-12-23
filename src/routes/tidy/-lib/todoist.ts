@@ -1,3 +1,5 @@
+import type { Item } from "./items";
+
 const TODOIST_API = "/api/todoist/api/v1";
 
 export interface TodoistProject {
@@ -48,33 +50,26 @@ export async function addTask(apiKey: string, content: string, projectId: string
   }
 }
 
-export async function addTasks(
-  apiKey: string,
-  items: string[],
-  projectId: string,
-): Promise<{ success: number; failed: number }> {
-  let success = 0;
-  let failed = 0;
+export async function addTasks(apiKey: string, items: Item[], projectId: string): Promise<Item[]> {
+  const sent: Item[] = [];
 
   for (const item of items) {
     try {
-      await addTask(apiKey, `Ranger: ${item}`, projectId);
-      success++;
+      await addTask(apiKey, `Ranger: ${item.label}`, projectId);
+      sent.push(item);
     } catch {
-      failed++;
+      // Left out of `sent`, so the caller can offer to send it again
     }
   }
 
-  return { success, failed };
+  return sent;
 }
 
 export async function validateApiKey(apiKey: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${TODOIST_API}/projects`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+  const response = await fetch(`${TODOIST_API}/projects`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (response.status === 401 || response.status === 403) return false;
+  if (!response.ok) throw new Error(`Todoist unavailable: ${response.status}`);
+  return true;
 }

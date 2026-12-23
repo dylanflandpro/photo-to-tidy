@@ -12,23 +12,32 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 
+import type { Item } from "../-lib/items";
 import { getApiKey, hasApiKey } from "../-lib/storage";
 import { getProjects, addTasks, type TodoistProject } from "../-lib/todoist";
 import { ApiKeyDialog } from "./api-key-dialog";
 
 interface ConfirmStepProps {
-  items: string[];
+  items: Item[];
+  onSent: (sent: Item[]) => void;
   onSuccess: () => void;
   onBack: () => void;
   onNewCapture: () => void;
 }
 
-export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmStepProps) {
+export function ConfirmStep({
+  items,
+  onSent,
+  onSuccess,
+  onBack,
+  onNewCapture,
+}: ConfirmStepProps) {
   const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
   const [projects, setProjects] = useState<TodoistProject[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [isLoadingProjects, setIsLoadingProjects] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [sentCount, setSentCount] = useState(0);
   const [isSuccess, setIsSuccess] = useState(false);
 
   async function loadProjects() {
@@ -70,23 +79,22 @@ export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmS
     if (!apiKey || !selectedProjectId) return;
 
     setIsSending(true);
-    try {
-      const result = await addTasks(apiKey, items, selectedProjectId);
+    const sent = await addTasks(apiKey, items, selectedProjectId);
+    const failedCount = items.length - sent.length;
+    setIsSending(false);
+    setSentCount((count) => count + sent.length);
 
-      if (result.failed > 0) {
-        toast.error(`${result.failed} tâche(s) n'ont pas pu être envoyées`);
-      }
-
-      if (result.success > 0) {
-        toast.success(`${result.success} tâche(s) envoyée(s) à Todoist`);
-        setIsSuccess(true);
-        onSuccess();
-      }
-    } catch {
-      toast.error("Erreur lors de l'envoi des tâches");
-    } finally {
-      setIsSending(false);
+    if (failedCount === 0) {
+      setIsSuccess(true);
+      onSuccess();
+      return;
     }
+
+    // Only the failed items stay in the list, so sending again creates no duplicates
+    onSent(sent);
+    toast.error(
+      `${sent.length} envoyée(s), ${failedCount} en échec. Vous pouvez renvoyer le reste.`,
+    );
   }
 
   function handleApiKeySet() {
@@ -100,8 +108,7 @@ export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmS
         <div className="text-center">
           <h2 className="text-xl font-semibold">Tâches envoyées !</h2>
           <p className="mt-1 text-muted-foreground">
-            {items.length} tâche{items.length > 1 ? "s" : ""} ajoutée{items.length > 1 ? "s" : ""} à
-            Todoist
+            {sentCount} tâche{sentCount > 1 ? "s" : ""} ajoutée{sentCount > 1 ? "s" : ""} à Todoist
           </p>
         </div>
         <Button size="lg" onClick={onNewCapture}>
@@ -128,7 +135,9 @@ export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmS
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium">Projet Todoist</label>
+          <label htmlFor="todoist-project" className="text-sm font-medium">
+            Projet Todoist
+          </label>
           {isLoadingProjects ? (
             <div className="flex h-9 items-center gap-2">
               <Spinner />
@@ -141,7 +150,7 @@ export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmS
               items={projects.map((p) => ({ value: p.id, label: p.name }))}
               onValueChange={(value) => value && setSelectedProjectId(value)}
             >
-              <SelectTrigger>
+              <SelectTrigger id="todoist-project">
                 <SelectValue placeholder="Sélectionner un projet" />
               </SelectTrigger>
               <SelectContent>
@@ -161,8 +170,8 @@ export function ConfirmStep({ items, onSuccess, onBack, onNewCapture }: ConfirmS
             {items.length} tâche{items.length > 1 ? "s" : ""} à envoyer
           </h3>
           <ul className="space-y-1 text-sm text-muted-foreground">
-            {items.slice(0, 5).map((item, i) => (
-              <li key={i}>• Ranger: {item}</li>
+            {items.slice(0, 5).map((item) => (
+              <li key={item.id}>• Ranger: {item.label}</li>
             ))}
             {items.length > 5 && (
               <li>

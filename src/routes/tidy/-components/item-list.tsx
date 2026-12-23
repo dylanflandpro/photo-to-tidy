@@ -6,146 +6,114 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 
+import { createItem, type Item } from "../-lib/items";
+
 interface ItemListProps {
-  items: string[];
-  selectedItems: Set<string>;
-  onItemsChange: (items: string[]) => void;
-  onSelectionChange: (selected: Set<string>) => void;
+  items: Item[];
+  onItemsChange: (items: Item[]) => void;
 }
 
-export function ItemList({
-  items,
-  selectedItems,
-  onItemsChange,
-  onSelectionChange,
-}: ItemListProps) {
+export function ItemList({ items, onItemsChange }: ItemListProps) {
   const [newItem, setNewItem] = useState("");
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
 
-  function handleToggle(item: string) {
-    const newSelected = new Set(selectedItems);
-    if (newSelected.has(item)) {
-      newSelected.delete(item);
-    } else {
-      newSelected.add(item);
-    }
-    onSelectionChange(newSelected);
+  const selectedCount = items.filter((item) => item.selected).length;
+
+  function updateItem(id: number, changes: Partial<Item>) {
+    onItemsChange(items.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }
 
-  function handleRemove(index: number) {
-    const item = items[index];
-    const newItems = items.filter((_, i) => i !== index);
-    onItemsChange(newItems);
-
-    const newSelected = new Set(selectedItems);
-    newSelected.delete(item);
-    onSelectionChange(newSelected);
+  function handleRemove(id: number) {
+    onItemsChange(items.filter((item) => item.id !== id));
   }
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!newItem.trim()) return;
 
-    const trimmed = newItem.trim();
-    onItemsChange([...items, trimmed]);
-
-    const newSelected = new Set(selectedItems);
-    newSelected.add(trimmed);
-    onSelectionChange(newSelected);
-
+    onItemsChange([...items, createItem(newItem.trim())]);
     setNewItem("");
   }
 
-  function startEdit(index: number) {
-    setEditingIndex(index);
-    setEditValue(items[index]);
+  function startEdit(item: Item) {
+    setEditingId(item.id);
+    setEditValue(item.label);
   }
 
   function saveEdit() {
-    if (editingIndex === null || !editValue.trim()) {
-      setEditingIndex(null);
-      return;
+    if (editingId !== null && editValue.trim()) {
+      updateItem(editingId, { label: editValue.trim() });
     }
-
-    const oldItem = items[editingIndex];
-    const newItems = [...items];
-    newItems[editingIndex] = editValue.trim();
-    onItemsChange(newItems);
-
-    if (selectedItems.has(oldItem)) {
-      const newSelected = new Set(selectedItems);
-      newSelected.delete(oldItem);
-      newSelected.add(editValue.trim());
-      onSelectionChange(newSelected);
-    }
-
-    setEditingIndex(null);
+    setEditingId(null);
   }
 
-  function handleSelectAll() {
-    onSelectionChange(new Set(items));
-  }
-
-  function handleDeselectAll() {
-    onSelectionChange(new Set());
+  function handleSelectAll(selected: boolean) {
+    onItemsChange(items.map((item) => ({ ...item, selected })));
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">
-          {selectedItems.size} / {items.length} sélectionné{selectedItems.size > 1 ? "s" : ""}
+          {selectedCount} / {items.length} sélectionné{selectedCount > 1 ? "s" : ""}
         </span>
         <div className="flex gap-2">
-          <Button variant="ghost" size="xs" onClick={handleSelectAll}>
+          <Button variant="ghost" size="xs" onClick={() => handleSelectAll(true)}>
             Tout
           </Button>
-          <Button variant="ghost" size="xs" onClick={handleDeselectAll}>
+          <Button variant="ghost" size="xs" onClick={() => handleSelectAll(false)}>
             Aucun
           </Button>
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
-        {items.map((item, index) => (
+        {items.map((item) => (
           <div
-            key={`${item}-${index}`}
+            key={item.id}
             className={cn(
-              "group flex items-center gap-3 rounded-lg border p-3 transition-colors",
-              selectedItems.has(item) ? "border-foreground/20 bg-foreground/5" : "border-border",
+              "flex items-center gap-3 rounded-lg border p-3 transition-colors",
+              item.selected ? "border-foreground/20 bg-foreground/5" : "border-border",
             )}
           >
             <Checkbox
-              checked={selectedItems.has(item)}
-              onCheckedChange={() => handleToggle(item)}
+              aria-label={item.label}
+              checked={item.selected}
+              onCheckedChange={(selected) => updateItem(item.id, { selected })}
             />
 
-            {editingIndex === index ? (
+            {editingId === item.id ? (
               <Input
+                aria-label="Nouveau nom"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
                 onBlur={saveEdit}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") saveEdit();
-                  if (e.key === "Escape") setEditingIndex(null);
+                  if (e.key === "Escape") setEditingId(null);
                 }}
                 autoFocus
                 className="flex-1"
               />
             ) : (
-              <span className="flex-1 cursor-pointer" onClick={() => startEdit(index)}>
-                {item}
-              </span>
+              <button
+                type="button"
+                aria-label={`Renommer ${item.label}`}
+                className="flex-1 cursor-pointer text-left"
+                onClick={() => startEdit(item)}
+              >
+                {item.label}
+              </button>
             )}
 
             <Button
               variant="ghost"
-              size="icon-xs"
-              className="opacity-0 transition-opacity group-hover:opacity-100"
-              onClick={() => handleRemove(index)}
+              size="icon-sm"
+              aria-label={`Supprimer ${item.label}`}
+              onClick={() => handleRemove(item.id)}
             >
-              <XIcon className="size-3" />
+              <XIcon />
             </Button>
           </div>
         ))}
@@ -158,7 +126,13 @@ export function ItemList({
           onChange={(e) => setNewItem(e.target.value)}
           className="flex-1"
         />
-        <Button type="submit" variant="secondary" size="icon" disabled={!newItem.trim()}>
+        <Button
+          type="submit"
+          variant="secondary"
+          size="icon"
+          aria-label="Ajouter"
+          disabled={!newItem.trim()}
+        >
           <PlusIcon />
         </Button>
       </form>

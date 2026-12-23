@@ -6,6 +6,7 @@ import { DetectionStep } from "./-components/detection-step";
 import { EditStep } from "./-components/edit-step";
 import { ConfirmStep } from "./-components/confirm-step";
 import { StepIndicator, type Step } from "./-components/step-indicator";
+import { createItem, type Item } from "./-lib/items";
 
 export const Route = createFileRoute("/tidy/")({
   component: TidyPage,
@@ -14,23 +15,20 @@ export const Route = createFileRoute("/tidy/")({
 function TidyPage() {
   const [currentStep, setCurrentStep] = useState<Step>("capture");
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
-  const [detectedItems, setDetectedItems] = useState<string[]>([]);
-  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
+  const [items, setItems] = useState<Item[]>([]);
 
   function handleImageCaptured(dataUrl: string) {
     setImageDataUrl(dataUrl);
     setCurrentStep("detection");
   }
 
-  function handleDetectionComplete(items: string[]) {
-    setDetectedItems(items);
-    setSelectedItems(new Set(items));
+  function handleDetectionComplete(labels: string[]) {
+    setItems(labels.map(createItem));
     setCurrentStep("edit");
   }
 
   function handleManualEntry() {
-    setDetectedItems([]);
-    setSelectedItems(new Set());
+    setItems([]);
     setCurrentStep("edit");
   }
 
@@ -46,18 +44,19 @@ function TidyPage() {
     setCurrentStep("confirm");
   }
 
+  function handleSent(sent: Item[]) {
+    setItems((current) => current.filter((item) => !sent.includes(item)));
+  }
+
   function handleSuccess() {
     setCurrentStep("success");
   }
 
   function handleNewCapture() {
     setImageDataUrl(null);
-    setDetectedItems([]);
-    setSelectedItems(new Set());
+    setItems([]);
     setCurrentStep("capture");
   }
-
-  const selectedItemsArray = Array.from(selectedItems);
 
   return (
     <div className="flex min-h-svh flex-col gap-6 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -80,10 +79,8 @@ function TidyPage() {
 
         {currentStep === "edit" && (
           <EditStep
-            items={detectedItems}
-            selectedItems={selectedItems}
-            onItemsChange={setDetectedItems}
-            onSelectionChange={setSelectedItems}
+            items={items}
+            onItemsChange={setItems}
             onContinue={handleContinueToConfirm}
             onBack={handleBackToCapture}
           />
@@ -91,7 +88,8 @@ function TidyPage() {
 
         {(currentStep === "confirm" || currentStep === "success") && (
           <ConfirmStep
-            items={selectedItemsArray}
+            items={items.filter((item) => item.selected)}
+            onSent={handleSent}
             onSuccess={handleSuccess}
             onBack={handleBackToEdit}
             onNewCapture={handleNewCapture}
