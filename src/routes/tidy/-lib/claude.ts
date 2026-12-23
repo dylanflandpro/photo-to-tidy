@@ -1,9 +1,23 @@
 const CLAUDE_API = "/api/claude";
 const MODEL = "claude-sonnet-5-5";
 
+const ITEMS_SCHEMA = {
+  type: "object",
+  properties: { items: { type: "array", items: { type: "string" } } },
+  required: ["items"],
+  additionalProperties: false,
+};
+
+async function readApiError(response: Response): Promise<string> {
+  if (response.status === 401) return "Clé API Claude invalide ou révoquée.";
+  const data = await response.json().catch(() => null);
+  return `Erreur de l'API Claude : ${data?.error?.message || `HTTP ${response.status}`}`;
+}
+
 export async function analyzeImageWithClaude(
   apiKey: string,
   base64Image: string,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const response = await fetch(`${CLAUDE_API}/v1/messages`, {
     method: "POST",
@@ -13,9 +27,12 @@ export async function analyzeImageWithClaude(
       "anthropic-version": "2023-06-01",
       "anthropic-dangerous-direct-browser-access": "true",
     },
+    signal,
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 1024,
+      // Also covers the model's thinking, which is on by default
+      max_tokens: 16000,
+      output_config: { format: { type: "json_schema", schema: ITEMS_SCHEMA } },
       messages: [
         {
           role: "user",
@@ -40,8 +57,8 @@ SOIS TRÈS SPÉCIFIQUE :
 
 IGNORE : écrans, claviers, souris, ordinateurs, meubles, stickers
 
-Réponds UNIQUEMENT avec un tableau JSON en français.
-Exemple: ["tasse jaune sale", "mug noir", "emballage de bonbon rouge", "câbles emmêlés"]`,
+Réponds en français.
+Exemples d'objets : "tasse jaune sale", "mug noir", "emballage de bonbon rouge", "câbles emmêlés"`,
             },
           ],
         },
@@ -50,24 +67,23 @@ Exemple: ["tasse jaune sale", "mug noir", "emballage de bonbon rouge", "câbles 
   });
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Claude API error: ${response.status} - ${error}`);
+    throw new Error(await readApiError(response));
   }
 
   const data = await response.json();
-  const text = data.content?.[0]?.text || "";
-
-  // Parse JSON from response
-  const jsonMatch = text.match(/\[[\s\S]*?\]/);
-  if (jsonMatch) {
-    return JSON.parse(jsonMatch[0]);
+  // A refused or truncated answer may not match the schema
+  if (data.stop_reason !== "end_turn") {
+    throw new Error(`Claude n'a pas terminé l'analyse (${data.stop_reason}).`);
   }
 
-  return [];
+  // Thinking blocks can come before the text block
+  const answer = data.content.find((block: { type: string }) => block.type === "text");
+  return JSON.parse(answer.text).items;
 }
 
 export async function validateClaudeApiKey(
   apiKey: string,
+  signal?: AbortSignal,
 ): Promise<{ valid: boolean; error?: string }> {
   try {
     const response = await fetch(`${CLAUDE_API}/v1/messages`, {
@@ -78,6 +94,7 @@ export async function validateClaudeApiKey(
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       },
+      signal,
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 10,
@@ -89,8 +106,7 @@ export async function validateClaudeApiKey(
       return { valid: true };
     }
 
-    const data = await response.json();
-    return { valid: false, error: data.error?.message || `HTTP ${response.status}` };
+    return { valid: false, error: await readApiError(response) };
   } catch (err) {
     return { valid: false, error: err instanceof Error ? err.message : "Erreur réseau" };
   }

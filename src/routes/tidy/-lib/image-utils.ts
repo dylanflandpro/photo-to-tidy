@@ -1,16 +1,3 @@
-export function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      const base64 = result.split(",")[1];
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -26,7 +13,7 @@ export async function resizeImage(
   maxHeight = 1024,
   quality = 0.8,
 ): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       let { width, height } = img;
@@ -46,6 +33,7 @@ export async function resizeImage(
 
       resolve(canvas.toDataURL("image/jpeg", quality));
     };
+    img.onerror = () => reject(new Error("Image illisible"));
     img.src = dataUrl;
   });
 }

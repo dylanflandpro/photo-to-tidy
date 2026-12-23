@@ -9,10 +9,6 @@ export function setApiKey(key: string): void {
   localStorage.setItem(TODOIST_API_KEY, key);
 }
 
-export function removeApiKey(): void {
-  localStorage.removeItem(TODOIST_API_KEY);
-}
-
 export function hasApiKey(): boolean {
   return !!getApiKey();
 }

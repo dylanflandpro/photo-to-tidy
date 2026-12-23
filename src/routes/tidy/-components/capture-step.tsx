@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { CameraIcon, ImageIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,9 @@ export function CaptureStep({ onImageCaptured }: CaptureStepProps) {
       const dataUrl = await fileToDataUrl(file);
       const resized = await resizeImage(dataUrl, 1024, 1024, 0.85);
       setPreview(resized);
+    } catch {
+      toast.error("Image illisible. Essayez une photo au format JPEG ou PNG.");
+      handleReset();
     } finally {
       setIsProcessing(false);
     }
@@ -98,7 +102,7 @@ export function CaptureStep({ onImageCaptured }: CaptureStepProps) {
           <div className="relative flex-1 overflow-hidden rounded-lg border bg-black/5">
             <img
               src={preview}
-              alt="Preview"
+              alt="Aperçu de la photo"
               className={cn(
                 "absolute inset-0 h-full w-full object-contain",
                 isProcessing && "opacity-50",

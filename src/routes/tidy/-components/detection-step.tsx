@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { AlertCircleIcon, RefreshCwIcon, ExternalLinkIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { AlertCircleIcon, RefreshCwIcon, ExternalLinkIcon, SettingsIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -25,7 +25,7 @@ interface DetectionStepProps {
   onBack: () => void;
 }
 
-type Status = "need-key" | "analyzing" | "error";
+type Status = "choosing" | "analyzing" | "error";
 type Provider = "claude" | "ollama";
 
 export function DetectionStep({
@@ -34,23 +34,46 @@ export function DetectionStep({
   onManualEntry,
   onBack,
 }: DetectionStepProps) {
-  const [status, setStatus] = useState<Status>(hasClaudeApiKey() ? "analyzing" : "need-key");
+  const [status, setStatus] = useState<Status>(hasClaudeApiKey() ? "analyzing" : "choosing");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showKeyDialog, setShowKeyDialog] = useState(!hasClaudeApiKey());
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [provider, setProvider] = useState<Provider>("claude");
+  const requestRef = useRef<AbortController>(null);
+
+  function cancelRequest() {
+    requestRef.current?.abort();
+  }
+
+  function startRequest() {
+    cancelRequest();
+    requestRef.current = new AbortController();
+    return requestRef.current.signal;
+  }
+
+  function openProviderDialog() {
+    cancelRequest();
+    setStatus("choosing");
+    setKeyError(null);
+    setShowKeyDialog(true);
+  }
+
+  function handleDialogOpenChange(open: boolean) {
+    if (!open) cancelRequest();
+    setShowKeyDialog(open);
+  }
 
   async function runDetection(selected: Provider = provider) {
     setProvider(selected);
     const apiKey = getClaudeApiKey();
     if (selected === "claude" && !apiKey) {
-      setStatus("need-key");
-      setShowKeyDialog(true);
+      openProviderDialog();
       return;
     }
 
+    const signal = startRequest();
     setStatus("analyzing");
     setErrorMessage(null);
 
@@ -58,8 +81,8 @@ export function DetectionStep({
       const base64 = dataUrlToBase64(imageDataUrl);
       const items =
         selected === "ollama"
-          ? await analyzeImageWithOllama(base64)
-          : await analyzeImageWithClaude(apiKey!, base64);
+          ? await analyzeImageWithOllama(base64, signal)
+          : await analyzeImageWithClaude(apiKey!, base64, signal);
 
       if (items.length === 0) {
         setErrorMessage("Aucun objet à ranger détecté dans cette image.");
@@ -69,6 +92,7 @@ export function DetectionStep({
 
       onDetectionComplete(items);
     } catch (err) {
+      if (signal.aborted) return;
       setErrorMessage(err instanceof Error ? err.message : "Erreur lors de l'analyse de l'image");
       setStatus("error");
     }
@@ -76,12 +100,19 @@ export function DetectionStep({
 
   async function handleKeySubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!apiKeyInput.trim()) return;
+    if (!apiKeyInput.trim()) {
+      setShowKeyDialog(false);
+      runDetection("claude");
+      return;
+    }
 
     setIsValidating(true);
     setKeyError(null);
 
-    const result = await validateClaudeApiKey(apiKeyInput.trim());
+    const signal = startRequest();
+    const result = await validateClaudeApiKey(apiKeyInput.trim(), signal);
+    setIsValidating(false);
+    if (signal.aborted) return;
 
     if (result.valid) {
       setClaudeApiKey(apiKeyInput.trim());
@@ -91,24 +122,30 @@ export function DetectionStep({
     } else {
       setKeyError(result.error || "Clé API invalide");
     }
-
-    setIsValidating(false);
   }
 
+  const startWithSavedKey = useEffectEvent(() => {
+    if (hasClaudeApiKey()) runDetection("claude");
+  });
+
   useEffect(() => {
-    if (hasClaudeApiKey()) {
-      runDetection();
-    }
+    // Deferred so that StrictMode's double mount in dev sends (and bills) one analysis, not two
+    const timer = setTimeout(startWithSavedKey);
+    return () => {
+      clearTimeout(timer);
+      requestRef.current?.abort();
+    };
   }, []);
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <Dialog open={showKeyDialog} onOpenChange={setShowKeyDialog}>
+      <Dialog open={showKeyDialog} onOpenChange={handleDialogOpenChange}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Clé API Claude</DialogTitle>
+            <DialogTitle>Comment analyser la photo ?</DialogTitle>
             <DialogDescription>
-              Entrez votre clé API Anthropic pour l'analyse d'images.
+              Avec Claude et votre clé API Anthropic, avec Ollama sur votre machine, ou en
+              saisissant la liste vous-même.
             </DialogDescription>
           </DialogHeader>
 
@@ -116,7 +153,8 @@ export function DetectionStep({
             <div className="flex flex-col gap-2">
               <Input
                 type="password"
-                placeholder="sk-ant-..."
+                aria-label="Clé API Claude"
+                placeholder={hasClaudeApiKey() ? "Clé enregistrée" : "sk-ant-..."}
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
                 autoFocus
@@ -148,9 +186,12 @@ export function DetectionStep({
               >
                 Ollama (local)
               </Button>
-              <Button type="submit" disabled={isValidating || !apiKeyInput.trim()}>
+              <Button
+                type="submit"
+                disabled={isValidating || (!apiKeyInput.trim() && !hasClaudeApiKey())}
+              >
                 {isValidating && <Spinner />}
-                Valider
+                Analyser avec Claude
               </Button>
             </DialogFooter>
           </form>
@@ -173,17 +214,10 @@ export function DetectionStep({
           </>
         )}
 
-        {status === "need-key" && !showKeyDialog && (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <AlertCircleIcon className="size-10 text-muted-foreground" />
-            <div>
-              <p className="font-medium">Clé API requise</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Une clé API Claude est nécessaire pour l'analyse d'images.
-              </p>
-            </div>
-            <Button onClick={() => setShowKeyDialog(true)}>Entrer la clé API</Button>
-          </div>
+        {status === "choosing" && !showKeyDialog && (
+          <p className="text-center text-muted-foreground">
+            Choisissez un modèle pour lancer l'analyse.
+          </p>
         )}
 
         {status === "error" && (
@@ -211,9 +245,15 @@ export function DetectionStep({
         )}
       </div>
 
-      <Button variant="ghost" onClick={onBack}>
-        Retour
-      </Button>
+      <div className="flex flex-col gap-3">
+        <Button variant="secondary" onClick={openProviderDialog}>
+          <SettingsIcon />
+          Changer de modèle ou de clé
+        </Button>
+        <Button variant="ghost" onClick={onBack}>
+          Retour
+        </Button>
+      </div>
     </div>
   );
 }

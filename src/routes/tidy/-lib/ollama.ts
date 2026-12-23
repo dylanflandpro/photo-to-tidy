@@ -6,10 +6,11 @@ interface OllamaResponse {
   done: boolean;
 }
 
-export async function analyzeImage(base64Image: string): Promise<string[]> {
+export async function analyzeImage(base64Image: string, signal?: AbortSignal): Promise<string[]> {
   const response = await fetch(`${OLLAMA_URL}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    signal,
     body: JSON.stringify({
       model: MODEL,
       prompt: `List ALL visible objects in this image. Be specific (include brands if visible). Respond ONLY with a JSON array in French. Example: ["boîte Nike", "tasse", "câbles"]`,
@@ -26,16 +27,19 @@ export async function analyzeImage(base64Image: string): Promise<string[]> {
   }
 
   const data: OllamaResponse = await response.json();
+  return parseItems(data.response);
+}
 
+export function parseItems(text: string): string[] {
   try {
     // Nettoyer les backticks markdown
-    let cleaned = data.response
+    const cleaned = text
       .replace(/```json\s*/gi, "")
       .replace(/```\s*/g, "")
       .trim();
 
     // Chercher un tableau JSON
-    const arrayMatch = cleaned.match(/\[[\s\S]*?\]/);
+    const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
     if (arrayMatch) {
       const parsed = JSON.parse(arrayMatch[0]);
       return normalizeItems(parsed);
@@ -48,9 +52,9 @@ export async function analyzeImage(base64Image: string): Promise<string[]> {
       return normalizeItems(parsed);
     }
 
-    return extractItemsFromText(data.response);
+    return extractItemsFromText(text);
   } catch {
-    return extractItemsFromText(data.response);
+    return extractItemsFromText(text);
   }
 }
 
@@ -88,17 +92,4 @@ function extractItemsFromText(text: string): string[] {
   }
 
   return items;
-}
-
-export async function checkOllamaAvailable(): Promise<boolean> {
-  try {
-    const response = await fetch(`${OLLAMA_URL}/api/tags`);
-    if (!response.ok) return false;
-
-    const data = await response.json();
-    const models = data.models || [];
-    return models.some((m: { name: string }) => m.name.includes(MODEL));
-  } catch {
-    return false;
-  }
 }
