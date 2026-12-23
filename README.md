@@ -41,7 +41,8 @@ pnpm dev
 
 Open http://localhost:5173. There is no server and no API key in the code:
 API keys are typed into the app and stored in the browser's `localStorage`.
-In dev, Vite proxies `/api/claude`, `/api/todoist` and `/api/ollama` to the real APIs (see `vite.config.ts`).
+The browser calls the Anthropic and Todoist APIs directly. Only Ollama goes through a proxy, `/api/ollama`,
+which exists in `pnpm dev` and `pnpm preview` (see `vite.config.ts`).
 
 ## Claude Vision or local Ollama
 
@@ -67,7 +68,7 @@ You can also skip detection entirely with **Saisie manuelle** (manual entry).
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | Dev server with the API proxies |
+| `pnpm dev` | Dev server, with the Ollama proxy |
 | `pnpm typecheck` | TypeScript check |
 | `pnpm lint` | oxlint |
 | `pnpm test` | Unit tests (Vitest) |

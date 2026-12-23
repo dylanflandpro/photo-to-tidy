@@ -1,4 +1,4 @@
-const CLAUDE_API = "/api/claude";
+const CLAUDE_API = "https://api.anthropic.com";
 const MODEL = "claude-sonnet-5-5";
 
 const ITEMS_SCHEMA = {
@@ -12,6 +12,14 @@ async function readApiError(response: Response): Promise<string> {
   if (response.status === 401) return "Clé API Claude invalide ou révoquée.";
   const data = await response.json().catch(() => null);
   return `Erreur de l'API Claude : ${data?.error?.message || `HTTP ${response.status}`}`;
+}
+
+function explainNetworkError(err: unknown): never {
+  // fetch throws a TypeError when no answer came back; a cancelled request is not one
+  if (err instanceof TypeError) {
+    throw new Error("Claude est injoignable. Vérifiez votre connexion et réessayez.");
+  }
+  throw err;
 }
 
 export async function analyzeImageWithClaude(
@@ -64,7 +72,7 @@ Exemples d'objets : "tasse jaune sale", "mug noir", "emballage de bonbon rouge",
         },
       ],
     }),
-  });
+  }).catch(explainNetworkError);
 
   if (!response.ok) {
     throw new Error(await readApiError(response));
@@ -100,7 +108,7 @@ export async function validateClaudeApiKey(
         max_tokens: 10,
         messages: [{ role: "user", content: "Hi" }],
       }),
-    });
+    }).catch(explainNetworkError);
 
     if (response.ok) {
       return { valid: true };

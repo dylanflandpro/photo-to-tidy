@@ -1,6 +1,6 @@
 import type { Item } from "./items";
 
-const TODOIST_API = "/api/todoist/api/v1";
+const TODOIST_API = "https://api.todoist.com/api/v1";
 
 export interface TodoistProject {
   id: string;

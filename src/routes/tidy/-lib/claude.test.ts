@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { analyzeImageWithClaude } from "./claude";
+import { analyzeImageWithClaude, validateClaudeApiKey } from "./claude";
 
 function mockAnswer(body: unknown, status = 200) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(body, { status }));
@@ -52,4 +52,11 @@ test("shows the API message, not the raw JSON", async () => {
   await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow(
     /^Erreur de l'API Claude : Overloaded$/,
   );
+});
+
+test("says Claude is unreachable when the request gets no answer", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+
+  await expect(analyzeImageWithClaude("key", "img")).rejects.toThrow("Claude est injoignable");
+  expect((await validateClaudeApiKey("key")).error).toContain("Claude est injoignable");
 });
